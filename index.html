@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Grand İplik Maliyet Hesaplayıcı</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  html, body, #root { background:#f5f5f7; min-height:100%; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "SF Pro Text", system-ui, sans-serif; color:#1d1d1f; -webkit-font-smoothing:antialiased; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .tracking-tight2 { letter-spacing: -0.02em; }
+  .glass { backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); background: rgba(255,255,255,0.72); }
+  input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  input[type=number] { -moz-appearance:textfield; }
+  .input-field { transition: all 0.15s ease; }
+  .input-field:focus { outline:none; box-shadow:0 0 0 4px rgba(0,122,255,0.12); border-color:#007aff; }
+  details > summary { list-style:none; cursor:pointer; }
+  details > summary::-webkit-details-marker { display:none; }
+  .chevron { transition: transform 0.2s ease; }
+  details[open] .chevron { transform: rotate(90deg); }
+  @media print { .no-print { display:none !important; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useRef, useEffect } = React;
+
+// ==========================================================================
+// RECIPES — extracted from "NİSAN 2026 ARAP 1800 45 KUR" Excel workbook
+// All defaults preserve the exact values from each Excel sheet.
+// ==========================================================================
+const RECIPES = [{"id":"1900_hs","label":"1900 HS","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":2900,"dtex":1760,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1760,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3490,"refTwistCostPerTon":130,"heatsetTargetDtex":1760,"heatsetRpm":447,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1600_hs","label":"1600 HS","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":2800,"dtex":1450,"bcfEfficiency":0.93,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1450,"twistRpm":5000,"twistHeads":176,"twistHours":24,"twistPerMeter":120,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1480,"heatsetRpm":400,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.9,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":220,"punta1Subtraction":0}},{"id":"1800hs_180_1_5_ym_cpc","label":"1800 HS 180 1,5 YMŞ CPC","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":2600,"dtex":1650,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":80,"cpcFarki":30,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1650,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":110,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1660,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"5250x2_hs","label":"5250X2 HS","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":1400,"dtex":4650,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":25,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":4650,"twistRpm":2500,"twistHeads":176,"twistHours":24,"twistPerMeter":120,"twistEfficiency":0.6,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":9700,"heatsetRpm":250,"heatsetHeads":30,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":360,"punta1Subtraction":0}},{"id":"4000x2_hs_90x2_uvli","label":"4000X2 HS 90X2 UVLİ","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":1700,"dtex":3600,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":3600,"twistRpm":2500,"twistHeads":176,"twistHours":24,"twistPerMeter":90,"twistEfficiency":0.6,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":7400,"heatsetRpm":270,"heatsetHeads":34,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":340,"punta1Subtraction":0}},{"id":"2500x2_180fl_si_sal_heatset_uvli","label":"2500X2 180 FLM SİSAL HEATSET UVLİ","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":2700,"dtex":2200,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2200,"twistRpm":4000,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":4600,"heatsetRpm":350,"heatsetHeads":40,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"4500_144_flm_70_s_hs","label":"4500 144 FLM 70 S HS","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":1500,"dtex":4100,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":4100,"twistRpm":2500,"twistHeads":176,"twistHours":24,"twistPerMeter":70,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":4100,"heatsetRpm":400,"heatsetHeads":50,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"5100x2_hs","label":"5100X2 HS","formulaType":"bcf_twist_heatset","category":"HS (Heatset)","defaults":{"winderSpeed":1400,"dtex":4500,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":4500,"twistRpm":2000,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.6,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":9200,"heatsetRpm":250,"heatsetHeads":34,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":330,"punta1Subtraction":0}},{"id":"2000_frz","label":"2000 FRZ","formulaType":"bcf_twist_heatset","category":"FRZ (Frieze)","defaults":{"winderSpeed":2900,"dtex":1850,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":210,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1850,"twistRpm":4800,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3490,"refTwistCostPerTon":130,"heatsetTargetDtex":1850,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":300,"punta1Subtraction":0}},{"id":"1700_frz","label":"1700 FRZ","formulaType":"bcf_twist_heatset","category":"FRZ (Frieze)","defaults":{"winderSpeed":2900,"dtex":1550,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1550,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":170,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1550,"heatsetRpm":400,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.75,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":320,"punta1Subtraction":0}},{"id":"2100_frz_180_uvli","label":"2100 FRZ 180 UVLİ","formulaType":"bcf_twist_heatset","category":"FRZ (Frieze)","defaults":{"winderSpeed":2700,"dtex":1900,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":40,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1900,"twistRpm":4500,"twistHeads":176,"twistHours":24,"twistPerMeter":80,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1950,"heatsetRpm":380,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.7,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"2300_frz_180_1_5_ym_cpc","label":"2300 FRZ 180 1,5 YMŞ CPC","formulaType":"bcf_twist_heatset","category":"FRZ (Frieze)","defaults":{"winderSpeed":2600,"dtex":2130,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":75,"cpcFarki":30,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2130,"twistRpm":4500,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2130,"heatsetRpm":380,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.7,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":280,"punta1Subtraction":0}},{"id":"1800_x2_frz_180_flm_ym","label":"1800 X2 FRZ 180 FLM YMŞ","formulaType":"bcf_twist_heatset","category":"FRZ (Frieze)","defaults":{"winderSpeed":2600,"dtex":1620,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1620,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":150,"twistEfficiency":0.85,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":3320,"heatsetRpm":350,"heatsetHeads":56,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1800_x2_frz_300_flm_ym","label":"1800 X2 FRZ 300 FLM YMŞ","formulaType":"bcf_twist_heatset","category":"FRZ (Frieze)","defaults":{"winderSpeed":2600,"dtex":1620,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1620,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":180,"twistEfficiency":0.85,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":3320,"heatsetRpm":350,"heatsetHeads":56,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"4700_pnt_420_flm_uv_cpc","label":"4700 PNT 420 FLM UV CPC","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r26"],"defaults":{"winderSpeed":1400,"dtex":4700,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"ambalaj":80,"punta":35,"uvFarki":50,"cpcFarki":0,"telefFarki":50,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":310}},{"id":"4750_pnt_nase_1_uv_420_flm","label":"4750 PNT NASE 1 UV 420 FLM","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r26"],"defaults":{"winderSpeed":1300,"dtex":4700,"bcfEfficiency":0.85,"rawMaterial":1850,"boya":150,"ambalaj":70,"punta":35,"uvFarki":50,"cpcFarki":0,"telefFarki":50,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":0}},{"id":"11000_pnt_180_cpc_uv","label":"11000 PNT 180 CPC UV","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r25"],"defaults":{"winderSpeed":1800,"dtex":3660,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"ambalaj":80,"punta":30,"uvFarki":50,"cpcFarki":0,"telefFarki":0,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":200}},{"id":"1900_pnt_144flm","label":"1900 PNT 144 FLM","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r25"],"defaults":{"winderSpeed":2700,"dtex":1900,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"ambalaj":80,"punta":40,"uvFarki":0,"cpcFarki":0,"telefFarki":0,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":200}},{"id":"2000_pnt_144flm","label":"2000 PNT 144 FLM","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r25"],"defaults":{"winderSpeed":2700,"dtex":2000,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":270,"ambalaj":80,"punta":30,"uvFarki":0,"cpcFarki":0,"telefFarki":0,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":200}},{"id":"2000_pnt_cpc_180","label":"2000 PNT CPC 180","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r25"],"defaults":{"winderSpeed":2600,"dtex":2000,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":155,"ambalaj":80,"punta":30,"uvFarki":0,"cpcFarki":30,"telefFarki":0,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":200}},{"id":"1800_pnt_cpc_180","label":"1800 PNT CPC 180","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r25"],"defaults":{"winderSpeed":2400,"dtex":1800,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"ambalaj":80,"punta":35,"uvFarki":0,"cpcFarki":30,"telefFarki":0,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":225,"refTargetProfit":0,"salesAddition":200}},{"id":"2500_pnt_420_flm_2_ym_cpc","label":"2500 PNT 420 FLM %2 YMŞ CPC","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23","r24","r25","r26"],"defaults":{"winderSpeed":2000,"dtex":2500,"bcfEfficiency":0.8,"rawMaterial":1800,"boya":135,"ambalaj":80,"punta":30,"uvFarki":155,"cpcFarki":0,"telefFarki":50,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":0}},{"id":"1350_pnt_360flm","label":"1350 PNT 360 FLM","formulaType":"bcf_punta","category":"PNT (Puntalı)","r28Components":["r18","r19","r20","r22","r23"],"defaults":{"winderSpeed":2300,"dtex":1000,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":155,"ambalaj":80,"punta":35,"uvFarki":0,"cpcFarki":0,"telefFarki":0,"refWinderSpeed":2900,"refDtex":1900,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":200}},{"id":"1500x2","label":"1500X2","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2900,"dtex":1320,"bcfEfficiency":0.92,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1320,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":145,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2800,"heatsetRpm":380,"heatsetHeads":60,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1450x2_si_msi_z","label":"1450X2 SİMSİZ","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2800,"dtex":1280,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1280,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":150,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2560,"heatsetRpm":380,"heatsetHeads":60,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1600x2","label":"1600X2","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2300,"dtex":1450,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1450,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":145,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2960,"heatsetRpm":340,"heatsetHeads":60,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1700x2_2","label":"1700X2","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2400,"dtex":1420,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1420,"twistRpm":5000,"twistHeads":176,"twistHours":24,"twistPerMeter":90,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2800,"heatsetRpm":370,"heatsetHeads":60,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":250,"punta1Subtraction":0}},{"id":"1700x2_1_5_ym_100x2","label":"1700X2 1,5 YMŞ 100X2","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2800,"dtex":1520,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":70,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1520,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":3150,"heatsetRpm":380,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1100x2_b_k_ml_320_delta","label":"1100X2 BÜKÜMLÜ 320 DELTA","formulaType":"bcf_punta","category":"Büküm (Twisted)","r28Components":["r18","r19","r20","r22","r23","r24","r25","r26"],"defaults":{"winderSpeed":2200,"dtex":950,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":0,"ambalaj":406.51,"punta":480,"uvFarki":385,"cpcFarki":0,"telefFarki":60,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"salesAddition":0}},{"id":"1350x2_300_flm_yuzde_1_yumo","label":"1350X2 300 FLM %1 YUMOŞ","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2500,"dtex":1250,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":45,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1250,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":110,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2500,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"2500x2_loop","label":"2500X2 LOOP","formulaType":"bcf_twist_heatset","category":"Loop / Shaggy","defaults":{"winderSpeed":2700,"dtex":2200,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2200,"twistRpm":4000,"twistHeads":176,"twistHours":24,"twistPerMeter":65,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":4600,"heatsetRpm":350,"heatsetHeads":40,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":220,"punta1Subtraction":0}},{"id":"2500x2_shuggy","label":"2500X2 SHAGGY","formulaType":"bcf_twist_heatset","category":"Loop / Shaggy","defaults":{"winderSpeed":2700,"dtex":2200,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2200,"twistRpm":4000,"twistHeads":176,"twistHours":24,"twistPerMeter":145,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":4600,"heatsetRpm":350,"heatsetHeads":40,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":220,"punta1Subtraction":0}},{"id":"2500x3","label":"2500X3","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2700,"dtex":2200,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2200,"twistRpm":3500,"twistHeads":176,"twistHours":24,"twistPerMeter":180,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":6900,"heatsetRpm":300,"heatsetHeads":33,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"2500x3_cpc_300_yumo_yok","label":"2500X3 CPC 300 YUMOŞ YOK","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2500,"dtex":2200,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2200,"twistRpm":3500,"twistHeads":176,"twistHours":24,"twistPerMeter":180,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":6900,"heatsetRpm":300,"heatsetHeads":33,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":250,"punta1Subtraction":0}},{"id":"2500x3_cpc_420","label":"2500X3 CPC 420","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2000,"dtex":2200,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":30,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2200,"twistRpm":3500,"twistHeads":176,"twistHours":24,"twistPerMeter":180,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":6900,"heatsetRpm":300,"heatsetHeads":33,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"3000x2","label":"3000X2","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2600,"dtex":2400,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":60,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2400,"twistRpm":4000,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":4835,"heatsetRpm":280,"heatsetHeads":48,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":270,"punta1Subtraction":0}},{"id":"4000x2_900_flm_flm_yum_1_7_2","label":"4000X2 900 FLM YUMŞ 1,7","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":1600,"dtex":3600,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":75,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":3600,"twistRpm":3500,"twistHeads":176,"twistHours":24,"twistPerMeter":120,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":7400,"heatsetRpm":300,"heatsetHeads":32,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"4000x2_300x3_flm_yum_1_5","label":"4000X2 300X3 FLM YUMŞ 1,5","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":2500,"dtex":1200,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":3600,"twistRpm":3500,"twistHeads":176,"twistHours":24,"twistPerMeter":120,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":7400,"heatsetRpm":300,"heatsetHeads":32,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"5000x2","label":"5000X2","formulaType":"bcf_twist_heatset","category":"Büküm (Twisted)","defaults":{"winderSpeed":1500,"dtex":4600,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"uvFarki":60,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":4600,"twistRpm":2500,"twistHeads":176,"twistHours":24,"twistPerMeter":60,"twistEfficiency":0.5,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":9200,"heatsetRpm":220,"heatsetHeads":34,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":270,"punta1Subtraction":0}},{"id":"5000x2_tek_bobi_n","label":"5000X2 TEK BOBİN","formulaType":"bcf_twist_heatset","category":"Tek Bobin","defaults":{"winderSpeed":2700,"dtex":1730,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":4500,"twistRpm":2000,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.6,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":9200,"heatsetRpm":250,"heatsetHeads":34,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"7000x2_tek_bobi_n","label":"7000X2 TEK BOBİN","formulaType":"bcf_twist_heatset","category":"Tek Bobin","defaults":{"winderSpeed":2500,"dtex":2100,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":6300,"twistRpm":2000,"twistHeads":176,"twistHours":24,"twistPerMeter":60,"twistEfficiency":0.4,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":13000,"heatsetRpm":330,"heatsetHeads":16,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"8000x2_tek_bobi_n","label":"8000X2 TEK BOBİN","formulaType":"bcf_twist_heatset","category":"Tek Bobin","defaults":{"winderSpeed":2500,"dtex":2350,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":7050,"twistRpm":2000,"twistHeads":176,"twistHours":24,"twistPerMeter":60,"twistEfficiency":0.4,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":14800,"heatsetRpm":380,"heatsetHeads":12,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1500_yuz_1_125_ym_300_tri_lo","label":"1500 YÜZ 1 125 YMŞ 300 TRİLOBAL","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2500,"dtex":1400,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"uvFarki":50,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1420,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":125,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1420,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":250,"punta1Subtraction":0}},{"id":"1500_yuz_0_5_ym_300_tri_lobal","label":"1500 YÜZ 0,5 YMŞ 300 TRİLOBAL","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2500,"dtex":1420,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"uvFarki":25,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1420,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1420,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":250,"punta1Subtraction":0}},{"id":"1500_yuz_0_5_ym_320_delta_flm","label":"1500 YÜZ 0,5 YMŞ 320 DELTA FLM","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2500,"dtex":1420,"bcfEfficiency":0.85,"rawMaterial":1800,"boya":135,"uvFarki":25,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1420,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":100,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1420,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":250,"punta1Subtraction":0}},{"id":"1600_300_flm","label":"1600 300 FLM","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2700,"dtex":1470,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1470,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":125,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1470,"heatsetRpm":380,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.7,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1800_300_flm_y_zde_1_5_ym","label":"1800 300 FLM 1,5 YMŞ","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2700,"dtex":1650,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":75,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1650,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":110,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1660,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1800_460_flm","label":"1800 460 FLM","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2400,"dtex":1650,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1650,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":110,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1660,"heatsetRpm":320,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"1900_300_flm","label":"1900 300 FLM","formulaType":"bcf_twist_heatset","category":"Filament","defaults":{"winderSpeed":2700,"dtex":1760,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1760,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":110,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1760,"heatsetRpm":380,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"2500","label":"2500","formulaType":"bcf_twist_heatset","category":"Diğer","defaults":{"winderSpeed":2700,"dtex":2220,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":2220,"twistRpm":4500,"twistHeads":176,"twistHours":24,"twistPerMeter":125,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":2300,"heatsetRpm":380,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.8,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":250,"punta1Subtraction":0}},{"id":"hesaplama","label":"HESAPLAMA (Boş Şablon)","formulaType":"bcf_twist_heatset","category":"Şablon","defaults":{"winderSpeed":2700,"dtex":1300,"bcfEfficiency":0.9,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1420,"twistRpm":4800,"twistHeads":176,"twistHours":24,"twistPerMeter":150,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":3000,"heatsetRpm":400,"heatsetHeads":60,"heatsetHours":24,"heatsetEfficiency":0.9,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":60}},{"id":"standart_detxler","label":"STANDART DTEX'LER","formulaType":"bcf_twist_heatset","category":"Şablon","defaults":{"winderSpeed":2900,"dtex":1760,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":0,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":1760,"twistRpm":4900,"twistHeads":176,"twistHours":24,"twistPerMeter":110,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":1760,"heatsetRpm":450,"heatsetHeads":72,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"standart_detxler_2000","label":"STANDART DTEX'LER 2000","formulaType":"bcf_twist_heatset","category":"Şablon","defaults":{"winderSpeed":2750,"dtex":1200,"bcfEfficiency":0.95,"rawMaterial":1800,"boya":135,"uvFarki":60,"cpcFarki":0,"ambalaj":80,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0,"twistDtex":3600,"twistRpm":3500,"twistHeads":176,"twistHours":24,"twistPerMeter":120,"twistEfficiency":0.8,"refTwistProduction":3170,"refTwistCostPerTon":130,"heatsetTargetDtex":7400,"heatsetRpm":260,"heatsetHeads":36,"heatsetHours":24,"heatsetEfficiency":0.85,"refHeatsetProduction":7500,"refHeatsetCostPerTon":170,"fixedAddition":200,"punta1Subtraction":0}},{"id":"fason_1760_bcf_fi_yat_puntasiz","label":"FASON 1760 BCF FİYAT PUNTASIZ","formulaType":"fason_bcf","category":"Fason / Degrade","defaults":{"winderSpeed":2900,"dtex":1760,"bcfEfficiency":0.95,"ambalaj":70,"refWinderSpeed":2900,"refDtex":1760,"refBcfEfficiency":0.95,"refOperatingCost":235,"refTargetProfit":0}},{"id":"fason_b_k_m_hesabi","label":"FASON BÜKÜM HESABI","formulaType":"fason_twist","category":"Fason / Degrade","defaults":{"newDtex":1480,"newRpm":4800,"newHeads":176,"newHours":24,"newTwistPerMeter":190,"newEfficiency":0.85,"ambalaj":0,"refTwistSpeed":4900,"refDtex":1760,"refEfficiency":0.85,"refTwistPerMeter":110,"refOperatingCost":130,"refTargetProfit":0,"refProduction":3447,"refCostPerTon":130,"deliveryAddition":50}},{"id":"fason_fi_kse_hesabi","label":"FASON FİKSE HESABI","formulaType":"fason_heatset","category":"Fason / Degrade","defaults":{"targetDtex":1850,"newRpm":430,"newHeads":72,"newHours":24,"newEfficiency":0.9,"ambalaj":80,"refFikseSpeed":450,"refDtex":1860,"refEfficiency":0.9,"refOperatingCost":170,"refProduction":7981,"refCostPerTon":170,"deliveryAddition":50}},{"id":"degrade_fi_kse_hesabi","label":"DEGRADE FİKSE HESABI","formulaType":"fason_heatset","category":"Fason / Degrade","defaults":{"targetDtex":1430,"newRpm":250,"newHeads":48,"newHours":24,"newEfficiency":0.9,"ambalaj":80,"refFikseSpeed":450,"refDtex":1860,"refEfficiency":0.85,"refOperatingCost":170,"refProduction":7981,"refCostPerTon":170,"deliveryAddition":50}}];
+
+// ==========================================================================
+// TL-DENOMINATED OPERATING COST DEFAULTS
+// At reference kur=45: BCF=235$/ton, Büküm=130$/ton, Fikse=170$/ton
+// Each field is TL/ton — dividing by current kur gives $/ton automatically.
+// ==========================================================================
+// Each sub-cost is stored as { base: TL/ton, zam: % increase }.
+// effectiveTL(item) = base × (1 + zam/100)
+const DEFAULT_OP_TL = {
+  bcfElektrik:   { base: 5625, zam: 0 },  // 125 $/ton × 45 kur  (Neumag Elektrik)
+  bcfIscilik:    { base: 4050, zam: 0 },  //  90 $/ton × 45 kur  (İşçilik)
+  bcfSpinfinish: { base:  900, zam: 0 },  //  20 $/ton × 45 kur  (Spinfinish — zam yok)
+  bukumIscilik:  { base: 3150, zam: 0 },  //  70 $/ton × 45 kur  (İşçilik)
+  bukumElektrik: { base: 2700, zam: 0 },  //  60 $/ton × 45 kur  (Elektrik)
+  fikseIscilik:  { base: 3825, zam: 0 },  //  85 $/ton × 45 kur  (İşçilik)
+  fikseElektrik: { base:  675, zam: 0 },  //  15 $/ton × 45 kur  (Elektrik)
+  fikseBuhar:    { base: 3150, zam: 0 },  //  70 $/ton × 45 kur  (Buhar — zam yok)
+};
+const effTL = (item) => item.base * (1 + (item.zam || 0) / 100);
+
+// ==========================================================================
+// FIELD DEFINITIONS — labels, units, groupings for the dynamic input form
+// ==========================================================================
+const FIELDS = {
+  // BCF + general
+  winderSpeed:      { label:"Winder Hızı",            unit:"m/dk",   step:50,    group:"BCF",         help:"Excel: R4" },
+  dtex:             { label:"DTEX",                    unit:"",       step:10,    group:"Ürün",        help:"Excel: R5" },
+  bcfEfficiency:    { label:"BCF Verim",               unit:"%",      step:0.01,  group:"BCF",         pct:true, help:"Excel: R6" },
+  rawMaterial:      { label:"Hammadde Fiyatı",         unit:"$/ton",  step:10,    group:"Maliyet",     help:"Excel: R18" },
+  boya:             { label:"Boya",                    unit:"$/ton",  step:5,     group:"Maliyet",     help:"Excel: R19" },
+  uvFarki:          { label:"UV Farkı",                unit:"$/ton",  step:5,     group:"Katkılar",    help:"Excel: R24" },
+  cpcFarki:         { label:"CPC Farkı",               unit:"$/ton",  step:5,     group:"Katkılar",    help:"Excel: R25" },
+  ambalaj:          { label:"Ambalaj",                 unit:"$/ton",  step:5,     group:"Maliyet",     help:"Excel: R26" },
+  fixedAddition:    { label:"Sabit İlave",             unit:"$/ton",  step:10,    group:"Maliyet",     help:"Excel: R28 += X" },
+  punta1Subtraction:{ label:"Puntasız İskonto",        unit:"$/ton",  step:10,    group:"Maliyet",     help:"Excel: R13 -= X" },
+
+  // Twisting
+  twistDtex:        { label:"Büküm DTEX",              unit:"",       step:10,    group:"Büküm",       help:"Excel: V4" },
+  twistRpm:         { label:"Büküm Devir",             unit:"RPM",    step:100,   group:"Büküm",       help:"Excel: V5" },
+  twistHeads:       { label:"Büküm Kafa Sayısı",       unit:"adet",   step:1,     group:"Büküm",       help:"Excel: V6" },
+  twistHours:       { label:"Büküm Saat",              unit:"saat",   step:1,     group:"Büküm",       help:"Excel: V7" },
+  twistPerMeter:    { label:"Büküm Sayısı (tur/m)",    unit:"tur/m",  step:5,     group:"Büküm",       help:"Excel: V8" },
+  twistEfficiency:  { label:"Büküm Verim",             unit:"%",      step:0.05,  group:"Büküm",       pct:true, help:"Excel: Y4" },
+
+  // Heatset
+  heatsetTargetDtex:{ label:"Fikse Hedef DTEX",        unit:"",       step:50,    group:"Fikse",       help:"Excel: V18" },
+  heatsetRpm:       { label:"Fikse Devir",             unit:"RPM",    step:10,    group:"Fikse",       help:"Excel: V20" },
+  heatsetHeads:     { label:"Fikse Kafa Sayısı",       unit:"adet",   step:1,     group:"Fikse",       help:"Excel: V21" },
+  heatsetHours:     { label:"Fikse Saat",              unit:"saat",   step:1,     group:"Fikse",       help:"Excel: V22" },
+  heatsetEfficiency:{ label:"Fikse Verim",             unit:"%",      step:0.05,  group:"Fikse",       pct:true, help:"Excel: Y18" },
+
+  // PNT specific
+  punta:            { label:"Punta Maliyeti",          unit:"$/ton",  step:5,     group:"Katkılar",    help:"Excel: R23" },
+  telefFarki:       { label:"Telef Farkı",             unit:"$/ton",  step:5,     group:"Katkılar",    help:"Excel: R26" },
+  salesAddition:    { label:"Satış Marjı (+)",         unit:"$/ton",  step:10,    group:"Maliyet",     help:"Excel: R29 += X" },
+
+  // Fason twist
+  newDtex:          { label:"Hedef DTEX",              unit:"",       step:10,    group:"Büküm" },
+  newRpm:           { label:"Devir",                   unit:"RPM",    step:100,   group:"Büküm" },
+  newHeads:         { label:"Kafa Sayısı",             unit:"adet",   step:1,     group:"Büküm" },
+  newHours:         { label:"Saat",                    unit:"saat",   step:1,     group:"Büküm" },
+  newTwistPerMeter: { label:"Büküm Sayısı (tur/m)",    unit:"tur/m",  step:5,     group:"Büküm" },
+  newEfficiency:    { label:"Verim",                   unit:"%",      step:0.05,  group:"Büküm",       pct:true },
+  deliveryAddition: { label:"Teslim İskonto (-)",      unit:"$/ton",  step:10,    group:"Maliyet" },
+
+  // Fason heatset
+  targetDtex:       { label:"Hedef DTEX (Fikse)",      unit:"",       step:50,    group:"Fikse" },
+
+  // Reference (1900 HS) — usually hidden, expanded in advanced
+  refWinderSpeed:   { label:"Ref. Winder Hızı (1900 HS)",         unit:"m/dk", step:50, group:"Referans (1900 HS)" },
+  refDtex:          { label:"Ref. DTEX",                          unit:"",     step:10, group:"Referans (1900 HS)" },
+  refBcfEfficiency: { label:"Ref. Verim",                         unit:"%",    step:0.01, group:"Referans (1900 HS)", pct:true },
+  refOperatingCost: { label:"Ref. İşletme Maliyeti",              unit:"$/ton",step:5,  group:"Referans (1900 HS)" },
+  refTargetProfit:  { label:"Ref. Hedef Kar",                     unit:"$/ton",step:5,  group:"Referans (1900 HS)" },
+  refTwistProduction:{ label:"Ref. Büküm Günlük Üretim",          unit:"kg/g", step:10, group:"Referans (1900 HS)" },
+  refTwistCostPerTon:{ label:"Ref. Büküm Maliyet (ton başı)",     unit:"$/ton",step:5,  group:"Referans (1900 HS)" },
+  refHeatsetProduction:{ label:"Ref. Fikse Günlük Üretim",        unit:"kg/g", step:50, group:"Referans (1900 HS)" },
+  refHeatsetCostPerTon:{ label:"Ref. Fikse Maliyet (ton başı)",   unit:"$/ton",step:5,  group:"Referans (1900 HS)" },
+  refTwistSpeed:    { label:"Ref. Büküm Hızı (RPM)",              unit:"RPM",  step:100,group:"Referans (1900 HS)" },
+  refEfficiency:    { label:"Ref. Verim",                         unit:"%",    step:0.05,group:"Referans (1900 HS)", pct:true },
+  refTwistPerMeter: { label:"Ref. Büküm Sayısı",                  unit:"tur/m",step:5,  group:"Referans (1900 HS)" },
+  refProduction:    { label:"Ref. Günlük Üretim",                 unit:"kg/g", step:10, group:"Referans (1900 HS)" },
+  refCostPerTon:    { label:"Ref. Maliyet (ton başı)",            unit:"$/ton",step:5,  group:"Referans (1900 HS)" },
+  refFikseSpeed:    { label:"Ref. Fikse Hızı",                    unit:"m/dk", step:10, group:"Referans (1900 HS)" },
+};
+
+// Visible fields per formula type (the rest live behind "Gelişmiş" toggle)
+const VISIBLE = {
+  bcf_twist_heatset: [
+    "winderSpeed","dtex","bcfEfficiency",
+    "rawMaterial","boya","ambalaj",
+    "uvFarki","cpcFarki",
+    "twistDtex","twistRpm","twistPerMeter","twistEfficiency",
+    "heatsetTargetDtex","heatsetRpm","heatsetHeads","heatsetEfficiency",
+    "fixedAddition","punta1Subtraction"
+  ],
+  bcf_punta: [
+    "winderSpeed","dtex","bcfEfficiency",
+    "rawMaterial","boya","ambalaj","punta",
+    "uvFarki","cpcFarki","telefFarki",
+    "salesAddition"
+  ],
+  fason_bcf: [
+    "winderSpeed","dtex","bcfEfficiency","ambalaj"
+  ],
+  fason_twist: [
+    "newDtex","newRpm","newHeads","newHours","newTwistPerMeter","newEfficiency","ambalaj","deliveryAddition"
+  ],
+  fason_heatset: [
+    "targetDtex","newRpm","newHeads","newHours","newEfficiency","ambalaj","deliveryAddition"
+  ]
+};
+
+// ==========================================================================
+// CALCULATION ENGINE — exact Excel parity
+// ==========================================================================
+const safe = (n) => (Number.isFinite(n) ? n : 0);
+
+function calcBcfTwistHeatset(d) {
+  const refDailyProduction = (d.refWinderSpeed * d.refDtex * 60 * 6 * 24) / 10000000 * d.refBcfEfficiency;
+  const refRevenue = (d.refOperatingCost + d.refTargetProfit) * refDailyProduction / 1000;
+  const bcfDailyProduction = (d.winderSpeed * d.dtex * 60 * 6 * 24) / 10000000 * d.bcfEfficiency;
+  const bcfPureCost = bcfDailyProduction > 0 ? (refRevenue / bcfDailyProduction) * 1000 - d.refTargetProfit : 0;
+  const bcfProcessCost = bcfPureCost - (d.punta1Subtraction || 0);
+
+  const twistTheoretical = d.twistPerMeter > 0
+    ? ((d.twistDtex * d.twistRpm * d.twistHeads * d.twistHours * 0.000012) / d.twistPerMeter) * d.twistEfficiency
+    : 0;
+  const refTwistDailyCost = d.refTwistProduction * d.refTwistCostPerTon / 1000;
+  const twistCostPerTon = twistTheoretical > 0 ? refTwistDailyCost / twistTheoretical * 1000 : 0;
+
+  const bukumluDtex = d.heatsetTargetDtex * 1.08;
+  const heatsetTheoretical = bukumluDtex * d.heatsetRpm * d.heatsetHeads * d.heatsetHours * 0.000006 * d.heatsetEfficiency;
+  const refHeatsetDailyCost = d.refHeatsetProduction * d.refHeatsetCostPerTon / 1000;
+  const heatsetCostPerTon = heatsetTheoretical > 0 ? refHeatsetDailyCost / heatsetTheoretical * 1000 : 0;
+
+  const breakdown = [
+    { key:"rawMaterial",  label:"Hammadde",         value: safe(d.rawMaterial) },
+    { key:"boya",         label:"Boya",             value: safe(d.boya) },
+    { key:"bcf",          label:"BCF İşletme",      value: safe(bcfProcessCost) },
+    { key:"twisting",     label:"Büküm",            value: safe(twistCostPerTon) },
+    { key:"heatset",      label:"Fikse",            value: safe(heatsetCostPerTon) },
+    { key:"uv",           label:"UV Farkı",         value: safe(d.uvFarki) },
+    { key:"cpc",          label:"CPC Farkı",        value: safe(d.cpcFarki) },
+    { key:"ambalaj",      label:"Ambalaj",          value: safe(d.ambalaj) },
+  ];
+  const maliyet = breakdown.reduce((s,x)=>s+x.value, 0);
+  const toplam = maliyet + safe(d.fixedAddition);
+
+  // Bottleneck: BCF, twist, heatset daily kg
+  const bottleneck = Math.min(
+    bcfDailyProduction || Infinity,
+    twistTheoretical || Infinity,
+    heatsetTheoretical || Infinity
+  );
+
+  const warnings = [];
+  if (!d.dtex) warnings.push("DTEX değeri 0.");
+  if (!d.winderSpeed) warnings.push("Winder hızı 0.");
+  if (bcfDailyProduction === 0) warnings.push("BCF günlük üretim 0 — winder hızı veya verimi kontrol edin.");
+  if (d.twistPerMeter === 0) warnings.push("Büküm sayısı 0 — büküm üretimi hesaplanamadı.");
+  if (heatsetTheoretical === 0) warnings.push("Fikse devir/kafa/verim 0 — fikse üretimi hesaplanamadı.");
+  if (d.bcfEfficiency > 1) warnings.push("BCF verim 1'den büyük — yüzde olarak değil ondalık (0.95) girin.");
+
+  return {
+    capacity: {
+      bcfDailyProduction, twistTheoretical, heatsetTheoretical, bottleneck,
+      bukumluDtex, refDailyProduction
+    },
+    breakdown,
+    totals: {
+      processCost: bcfProcessCost,
+      twistCost: twistCostPerTon,
+      heatsetCost: heatsetCostPerTon,
+      maliyet, toplam
+    },
+    warnings
+  };
+}
+
+function calcBcfPunta(d, components) {
+  const refDailyProduction = (d.refWinderSpeed * d.refDtex * 60 * 6 * 24) / 10000000 * d.refBcfEfficiency;
+  const refRevenue = (d.refOperatingCost + d.refTargetProfit) * refDailyProduction / 1000;
+  const bcfDailyProduction = (d.winderSpeed * d.dtex * 60 * 6 * 24) / 10000000 * d.bcfEfficiency;
+  const bcfProcessCost = bcfDailyProduction > 0 ? (refRevenue / bcfDailyProduction) * 1000 - d.refTargetProfit : 0;
+
+  const partsMap = {
+    r18: { label:"Hammadde",    value: safe(d.rawMaterial), key:"rawMaterial" },
+    r19: { label:"Boya",        value: safe(d.boya),        key:"boya" },
+    r20: { label:"BCF İşletme", value: safe(bcfProcessCost),key:"bcf" },
+    r22: { label:"Ambalaj",     value: safe(d.ambalaj),     key:"ambalaj" },
+    r23: { label:"Punta",       value: safe(d.punta),       key:"punta" },
+    r24: { label:"UV Farkı",    value: safe(d.uvFarki),     key:"uv" },
+    r25: { label:"CPC Farkı",   value: safe(d.cpcFarki),    key:"cpc" },
+    r26: { label:"Telef Farkı", value: safe(d.telefFarki),  key:"telef" }
+  };
+  const comps = (components && components.length > 0) ? components : ["r18","r19","r20","r22","r23","r24","r25","r26"];
+  const breakdown = comps.map(c => partsMap[c]).filter(Boolean);
+  const maliyet = breakdown.reduce((s,x)=>s+x.value, 0);
+  const toplam = maliyet + safe(d.salesAddition);
+
+  const warnings = [];
+  if (!d.dtex) warnings.push("DTEX değeri 0.");
+  if (bcfDailyProduction === 0) warnings.push("BCF günlük üretim 0.");
+
+  return {
+    capacity: { bcfDailyProduction, refDailyProduction, bottleneck: bcfDailyProduction },
+    breakdown,
+    totals: { processCost: bcfProcessCost, maliyet, toplam },
+    warnings
+  };
+}
+
+function calcFasonBcf(d) {
+  const refDailyProduction = (d.refWinderSpeed * d.refDtex * 60 * 6 * 24) / 10000000 * d.refBcfEfficiency;
+  const refRevenue = (d.refOperatingCost + d.refTargetProfit) * refDailyProduction / 1000;
+  const bcfDailyProduction = (d.winderSpeed * d.dtex * 60 * 6 * 24) / 10000000 * d.bcfEfficiency;
+  const bcfProcessCost = bcfDailyProduction > 0 ? (refRevenue / bcfDailyProduction) * 1000 - d.refTargetProfit : 0;
+
+  const breakdown = [
+    { key:"bcf",     label:"BCF İşletme", value: safe(bcfProcessCost) },
+    { key:"ambalaj", label:"Ambalaj",     value: safe(d.ambalaj) }
+  ];
+  const maliyet = breakdown.reduce((s,x)=>s+x.value, 0);
+  return {
+    capacity: { bcfDailyProduction, refDailyProduction, bottleneck: bcfDailyProduction },
+    breakdown,
+    totals: { processCost: bcfProcessCost, maliyet, toplam: maliyet },
+    warnings: []
+  };
+}
+
+function calcFasonTwist(d) {
+  // Reference (1900 HS) BCF production — used in J12 → J13
+  // J12 = J4*J5*60*176*24/10000/(J7/2) * 0.85 / 1000  (in tons/day)
+  const refDailyProductionTons = (d.refTwistSpeed * d.refDtex * 60 * 176 * 24) / 10000 / (d.refTwistPerMeter / 2) * 0.85 / 1000;
+  const refRevenue = (d.refOperatingCost + d.refTargetProfit) * refDailyProductionTons / 1000;
+
+  // New: Q6 = ((N5*N6*N7*N8*0.000012)/N9)*Q5  (kg/day)
+  // U5..U9: Q5 also used for new (verim 0.85 hardcoded in X5)
+  const newProductionKg = d.newTwistPerMeter > 0
+    ? ((d.newDtex * d.newRpm * d.newHeads * d.newHours * 0.000012) / d.newTwistPerMeter) * d.newEfficiency
+    : 0;
+  const newProductionTon = newProductionKg / 1000;
+
+  // Q15 = Q6/1000 (=newProductionTon)
+  // Q17 = J13/Q15 + Q18 = (refRevenue/newProductionTon) + ambalaj
+  const costPerTonRaw = newProductionTon > 0 ? refRevenue / newProductionTon : 0;
+  const costPerTon = costPerTonRaw + safe(d.ambalaj);
+  // Q16 = Q17 - 50  (delivery deduction)
+  const deliveryAdjusted = costPerTon - safe(d.deliveryAddition);
+
+  const breakdown = [
+    { key:"bukumProcess", label:"Büküm İşletme",   value: safe(costPerTonRaw) },
+    { key:"ambalaj",      label:"Ambalaj",         value: safe(d.ambalaj) },
+    { key:"delivery",     label:"Teslim İskontosu",value: -safe(d.deliveryAddition) }
+  ];
+  const maliyet = breakdown.reduce((s,x)=>s+x.value, 0);
+
+  return {
+    capacity: { newProductionKg, refDailyProductionKg: refDailyProductionTons * 1000, bottleneck: newProductionKg },
+    breakdown,
+    totals: { processCost: costPerTonRaw, maliyet, toplam: maliyet, deliveryAdjusted },
+    warnings: d.newTwistPerMeter === 0 ? ["Büküm sayısı 0 — üretim hesaplanamadı."] : []
+  };
+}
+
+function calcFasonHeatset(d) {
+  const bukumluDtex = d.targetDtex * 1.08;
+  // R4 = (O4*O5*O6*O7*0.000006)*R3 (kg/day)
+  const newProductionKg = bukumluDtex * d.newRpm * d.newHeads * d.newHours * 0.000006 * d.newEfficiency;
+  const newProductionTon = newProductionKg / 1000;
+
+  // J13 = (J10+J11)*J12/1000 (with J12=ref production tons)
+  // R15 = J13/R13  (R13 = R4/1000 = newProductionTon)
+  // J12 here is "GÜNLÜK ÜRETİM" stored as 7981 already... but it's actually KG/day in ref?
+  // Looking at FASON FİKSE: J12=7981 (constant kg), J13 = J10*J12/1000 = 170*7981/1000 = 1356.77
+  // R15 = J13/R13 = 1356.77 / newProductionTon
+  const refRevenue = (d.refOperatingCost + (d.refTargetProfit || 0)) * d.refProduction / 1000;
+  const costPerTonRaw = newProductionTon > 0 ? refRevenue / newProductionTon : 0;
+  // R17 = R15 + R16 = costPerTonRaw + ambalaj (FİKSE FASON MALİYET)
+  const totalCost = costPerTonRaw + safe(d.ambalaj);
+  // R14 = R15 - 50 (Yeni dtex büküm günlük maliyet)
+  const deliveryAdjusted = costPerTonRaw - safe(d.deliveryAddition);
+
+  const breakdown = [
+    { key:"fikseProcess", label:"Fikse İşletme",   value: safe(costPerTonRaw) },
+    { key:"ambalaj",      label:"Ambalaj",         value: safe(d.ambalaj) }
+  ];
+  const maliyet = breakdown.reduce((s,x)=>s+x.value, 0);
+
+  return {
+    capacity: { newProductionKg, bukumluDtex, refDailyProductionKg: d.refProduction, bottleneck: newProductionKg },
+    breakdown,
+    totals: { processCost: costPerTonRaw, maliyet, toplam: totalCost, deliveryAdjusted },
+    warnings: newProductionKg === 0 ? ["Üretim 0 — devir/kafa/verim kontrol edin."] : []
+  };
+}
+
+function calculate(recipe, inputs, opOverrides = {}) {
+  // opOverrides contains kur-derived $/ton for refOperatingCost / refTwistCostPerTon / refHeatsetCostPerTon
+  // inputs (user edits) still take precedence over opOverrides if the user typed something manually.
+  const merged = { ...recipe.defaults, ...opOverrides, ...inputs };
+  switch (recipe.formulaType) {
+    case "bcf_twist_heatset": return calcBcfTwistHeatset(merged);
+    case "bcf_punta":         return calcBcfPunta(merged, recipe.r28Components);
+    case "fason_bcf":         return calcFasonBcf(merged);
+    case "fason_twist":       return calcFasonTwist(merged);
+    case "fason_heatset":     return calcFasonHeatset(merged);
+    default: return { breakdown:[], totals:{maliyet:0,toplam:0}, capacity:{}, warnings:[`Bilinmeyen formül tipi: ${recipe.formulaType}`] };
+  }
+}
+
+// ==========================================================================
+// FORMATTERS
+// ==========================================================================
+const fmtNum = (v, dec=2) => {
+  if (!Number.isFinite(v)) return "—";
+  return new Intl.NumberFormat("tr-TR", { minimumFractionDigits:dec, maximumFractionDigits:dec }).format(v);
+};
+const fmtMoney = (v) => fmtNum(v, 2);
+const fmtKg = (v) => fmtNum(v, 0);
+const fmtPct = (v) => fmtNum(v*100, 1) + "%";
+
+// ==========================================================================
+// COMPONENTS
+// ==========================================================================
+function Header({ kur, setKur, onPdf }) {
+  const today = new Date().toLocaleDateString("tr-TR", { day:"2-digit", month:"long", year:"numeric" });
+  return (
+    <header className="glass sticky top-0 z-30 border-b border-black/5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-3 sm:py-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 grid place-items-center text-white font-semibold shadow-lg shadow-blue-600/20 text-[15px]">G</div>
+          <div className="min-w-0">
+            <div className="text-[13px] sm:text-[15px] font-semibold tracking-tight2 truncate">Grand İplik Maliyet Hesaplayıcı</div>
+            <div className="text-[11px] text-zinc-500 hidden sm:block">{today}</div>
+          </div>
+        </div>
+        <div className="flex-1 min-w-0" />
+        {/* Kur input — always visible, compact on mobile */}
+        <label className="flex items-center gap-1.5 text-[12px] sm:text-[13px] text-zinc-600 flex-shrink-0">
+          <span className="font-medium text-zinc-700 whitespace-nowrap">USD/TRY</span>
+          <input type="number" step="0.01" value={kur}
+            onChange={e=>setKur(parseFloat(e.target.value)||0)}
+            className="input-field w-[4.5rem] sm:w-24 text-right num bg-white border border-zinc-200 rounded-xl px-2 sm:px-3 py-1.5 text-[13px] sm:text-[14px] font-medium"/>
+          <span className="text-zinc-400 text-xs">₺</span>
+        </label>
+        <button onClick={onPdf}
+          className="no-print flex-shrink-0 inline-flex items-center gap-1.5 sm:gap-2 bg-zinc-900 hover:bg-black text-white text-[12px] sm:text-[13px] font-medium px-3 sm:px-4 py-2 rounded-xl shadow-sm transition">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span className="hidden xs:inline sm:inline">PDF</span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function ProductSelector({ recipes, selectedId, onChange }) {
+  const [search, setSearch] = useState("");
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return recipes;
+    return recipes.filter(r => r.label.toLowerCase().includes(q) || r.category.toLowerCase().includes(q));
+  }, [search, recipes]);
+
+  // Group by category
+  const grouped = useMemo(() => {
+    const g = {};
+    filtered.forEach(r => { (g[r.category] ||= []).push(r); });
+    return g;
+  }, [filtered]);
+
+  const selected = recipes.find(r => r.id === selectedId);
+
+  return (
+    <div className="bg-white rounded-3xl border border-zinc-200/80 p-6 shadow-sm">
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Ürün Reçetesi</div>
+          <div className="text-[20px] font-semibold tracking-tight2 mt-0.5">{selected?.label || "Seçim yapın"}</div>
+        </div>
+        <span className="text-[11px] px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">{selected?.category}</span>
+      </div>
+      <input
+        type="text" placeholder="Ürün ara… (DTEX, kategori, tip)" value={search}
+        onChange={e=>setSearch(e.target.value)}
+        className="input-field w-full mb-3 bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2.5 text-[14px]"/>
+      <div className="max-h-72 overflow-y-auto -mx-1 pr-1">
+        {Object.entries(grouped).map(([cat, items]) => (
+          <div key={cat} className="mb-2">
+            <div className="px-2 pt-2 pb-1 text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">{cat}</div>
+            {items.map(r => (
+              <button key={r.id} onClick={()=>onChange(r.id)}
+                className={`w-full text-left px-3 py-2 rounded-lg text-[13.5px] transition ${
+                  r.id === selectedId
+                    ? "bg-blue-600 text-white font-medium"
+                    : "hover:bg-zinc-100 text-zinc-700"
+                }`}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NumberField({ name, def, value, onChange }) {
+  const display = def.pct ? value : value;
+  return (
+    <label className="block">
+      <div className="flex items-baseline justify-between mb-1">
+        <span className="text-[12px] font-medium text-zinc-700">{def.label}</span>
+        <span className="text-[10px] text-zinc-400 num">{def.unit}</span>
+      </div>
+      <input
+        type="number" step={def.step} value={display}
+        onChange={e => onChange(name, parseFloat(e.target.value))}
+        className="input-field w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] num"/>
+    </label>
+  );
+}
+
+function DynamicInputForm({ recipe, inputs, onChange, advanced, setAdvanced }) {
+  const visible = VISIBLE[recipe.formulaType] || [];
+  const allKeys = Object.keys(recipe.defaults);
+  const hidden = allKeys.filter(k => !visible.includes(k));
+
+  // Group visible by group
+  const groups = useMemo(() => {
+    const g = {};
+    visible.forEach(k => {
+      const def = FIELDS[k]; if (!def) return;
+      (g[def.group] ||= []).push({ key:k, def });
+    });
+    return g;
+  }, [visible]);
+
+  const advGroups = useMemo(() => {
+    const g = {};
+    hidden.forEach(k => {
+      const def = FIELDS[k]; if (!def) return;
+      (g[def.group] ||= []).push({ key:k, def });
+    });
+    return g;
+  }, [hidden]);
+
+  const groupOrder = ["BCF","Ürün","Büküm","Fikse","Maliyet","Katkılar","Referans (1900 HS)"];
+
+  return (
+    <div className="bg-white rounded-3xl border border-zinc-200/80 p-6 shadow-sm">
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Girdi Değerleri</div>
+        <button onClick={()=>setAdvanced(!advanced)}
+          className="text-[12px] text-blue-600 hover:text-blue-700 font-medium">
+          {advanced ? "Gelişmiş Gizle" : "Gelişmiş Göster"}
+        </button>
+      </div>
+      <div className="space-y-5">
+        {groupOrder.filter(g => groups[g]).map(g => (
+          <div key={g}>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold mb-2.5">{g}</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {groups[g].map(({key, def}) => (
+                <NumberField key={key} name={key} def={def}
+                  value={inputs[key] ?? recipe.defaults[key]}
+                  onChange={onChange}/>
+              ))}
+            </div>
+          </div>
+        ))}
+        {advanced && Object.keys(advGroups).length > 0 && (
+          <div className="pt-4 border-t border-zinc-100">
+            <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold mb-3">Gelişmiş — Reçete Sabitleri</div>
+            {groupOrder.filter(g => advGroups[g]).map(g => (
+              <div key={g} className="mb-4">
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium mb-2">{g}</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {advGroups[g].map(({key,def}) => (
+                    <NumberField key={key} name={key} def={def}
+                      value={inputs[key] ?? recipe.defaults[key]}
+                      onChange={onChange}/>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ResultPanel({ result, kur }) {
+  const usd = result.totals.toplam;
+  const tl = usd * kur;
+  return (
+    <div className="bg-gradient-to-br from-zinc-900 to-zinc-800 text-white rounded-3xl p-7 shadow-xl shadow-black/10">
+      <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">Birim Maliyet</div>
+      <div className="mt-2 flex items-baseline gap-3">
+        <span className="text-[44px] font-semibold tracking-tight2 num">{fmtMoney(usd)}</span>
+        <span className="text-[15px] text-zinc-400 font-medium">$/ton</span>
+      </div>
+      <div className="mt-1 text-[14px] text-zinc-300 num">≈ ₺ {fmtMoney(tl)} / ton</div>
+      <div className="mt-1 text-[12px] text-zinc-400 num">≈ ₺ {fmtMoney(tl/1000)} / kg</div>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 pt-5 border-t border-white/10">
+        <Stat label="Hammadde Hariç" val={fmtMoney(usd - (result.breakdown.find(b=>b.key==="rawMaterial")?.value || 0))} unit="$/ton" />
+        <Stat label="İşletme" val={fmtMoney(result.totals.processCost)} unit="$/ton" />
+      </div>
+
+      {result.warnings.length > 0 && (
+        <div className="mt-5 p-3 rounded-xl bg-amber-500/15 border border-amber-400/30">
+          <div className="text-[11px] uppercase tracking-wider text-amber-300 font-semibold mb-1">Uyarılar</div>
+          {result.warnings.map((w,i)=>(
+            <div key={i} className="text-[12px] text-amber-100">• {w}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, val, unit }) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">{label}</div>
+      <div className="text-[16px] font-semibold mt-1 num">{val} <span className="text-[11px] text-zinc-400 font-normal">{unit}</span></div>
+    </div>
+  );
+}
+
+function CapacityPanel({ result }) {
+  const cap = result.capacity || {};
+  const items = [];
+  if (cap.bcfDailyProduction != null)   items.push({ k:"BCF",          v: cap.bcfDailyProduction,   unit:"kg/gün" });
+  if (cap.twistTheoretical != null && cap.twistTheoretical > 0)     items.push({ k:"Büküm",        v: cap.twistTheoretical,     unit:"kg/gün" });
+  if (cap.heatsetTheoretical != null && cap.heatsetTheoretical > 0) items.push({ k:"Fikse",        v: cap.heatsetTheoretical,   unit:"kg/gün" });
+  if (cap.newProductionKg != null)      items.push({ k:"Yeni Üretim",  v: cap.newProductionKg,      unit:"kg/gün" });
+  const bottleneckIdx = items.findIndex(x => x.v === cap.bottleneck);
+
+  return (
+    <div className="bg-white rounded-3xl border border-zinc-200/80 p-6 shadow-sm">
+      <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold mb-4">Kapasite</div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {items.map((it, i) => (
+          <div key={i} className={`rounded-2xl p-4 ${i===bottleneckIdx ? "bg-emerald-50 border border-emerald-200" : "bg-zinc-50 border border-zinc-100"}`}>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold flex items-center gap-1.5">
+              {it.k}
+              {i===bottleneckIdx && <span className="text-emerald-600 text-[9px] font-bold">DARBOĞAZ</span>}
+            </div>
+            <div className="mt-1.5 text-[22px] font-semibold tracking-tight2 num">{fmtKg(it.v)}</div>
+            <div className="text-[11px] text-zinc-400">{it.unit}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CostBreakdown({ result, kur }) {
+  const total = result.breakdown.reduce((s,b)=>s+Math.abs(b.value), 0) || 1;
+  const palette = ["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6","#ec4899","#14b8a6","#f97316","#6366f1"];
+  return (
+    <div className="bg-white rounded-3xl border border-zinc-200/80 p-6 shadow-sm">
+      <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold mb-4">Maliyet Kırılımı</div>
+      <div className="space-y-2.5">
+        {result.breakdown.map((b, i) => {
+          const pct = (Math.abs(b.value)/total) * 100;
+          const tl = b.value * kur;
+          return (
+            <div key={b.key}>
+              <div className="flex items-center justify-between text-[13px] mb-1">
+                <span className="font-medium text-zinc-800 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full" style={{background: palette[i % palette.length]}}/>
+                  {b.label}
+                </span>
+                <span className="num text-zinc-600">
+                  <span className="text-zinc-900 font-semibold">${fmtMoney(b.value)}</span>
+                  <span className="text-zinc-400 ml-2 text-[11px]">≈ ₺{fmtMoney(tl)}</span>
+                </span>
+              </div>
+              <div className="h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+                <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100,pct)}%`, background: palette[i % palette.length] }}/>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-5 pt-5 border-t border-zinc-100 flex items-baseline justify-between">
+        <span className="text-[13px] text-zinc-600 font-medium">Ara Toplam</span>
+        <span className="num text-[16px] font-semibold">${fmtMoney(result.totals.maliyet)}</span>
+      </div>
+      {result.totals.toplam !== result.totals.maliyet && (
+        <div className="mt-2 flex items-baseline justify-between">
+          <span className="text-[13px] text-zinc-600 font-medium">Toplam (Sabit İlave Dahil)</span>
+          <span className="num text-[18px] font-bold text-zinc-900">${fmtMoney(result.totals.toplam)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportPreview({ recipe, inputs, result, kur, refEl }) {
+  const merged = { ...recipe.defaults, ...inputs };
+  const visible = VISIBLE[recipe.formulaType] || [];
+  const today = new Date().toLocaleString("tr-TR", { dateStyle:"long", timeStyle:"short" });
+  return (
+    <div ref={refEl} className="bg-white rounded-3xl border border-zinc-200/80 p-10 shadow-sm">
+      <div className="flex items-start justify-between border-b border-zinc-200 pb-5 mb-5">
+        <div>
+          <div className="text-[10px] uppercase tracking-widest text-zinc-400 font-semibold">Grand Carpet</div>
+          <div className="text-[24px] font-bold tracking-tight2 mt-1">İplik Maliyet Raporu</div>
+          <div className="text-[12px] text-zinc-500 mt-1">{today}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-[10px] uppercase tracking-widest text-zinc-400 font-semibold">Ürün Reçetesi</div>
+          <div className="text-[16px] font-semibold mt-1">{recipe.label}</div>
+          <div className="text-[11px] text-zinc-500 mt-0.5">{recipe.category} • {recipe.formulaType}</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="bg-zinc-50 rounded-xl p-4">
+          <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">Birim Maliyet</div>
+          <div className="text-[22px] font-bold num mt-1">${fmtMoney(result.totals.toplam)}<span className="text-[11px] text-zinc-500 font-normal"> /ton</span></div>
+        </div>
+        <div className="bg-zinc-50 rounded-xl p-4">
+          <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">TL Karşılığı</div>
+          <div className="text-[22px] font-bold num mt-1">₺{fmtMoney(result.totals.toplam * kur)}<span className="text-[11px] text-zinc-500 font-normal"> /ton</span></div>
+        </div>
+        <div className="bg-zinc-50 rounded-xl p-4">
+          <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">Kullanılan Kur</div>
+          <div className="text-[22px] font-bold num mt-1">{fmtMoney(kur)}<span className="text-[11px] text-zinc-500 font-normal"> ₺/$</span></div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-6 mb-6">
+        <div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold mb-2">Kullanılan Girdiler</div>
+          <table className="w-full text-[12px]">
+            <tbody>
+              {visible.map(k => {
+                const def = FIELDS[k]; if (!def) return null;
+                const v = merged[k];
+                return (
+                  <tr key={k} className="border-b border-zinc-100">
+                    <td className="py-1.5 text-zinc-600">{def.label}</td>
+                    <td className="py-1.5 text-right num font-medium">{fmtMoney(v)} <span className="text-zinc-400 text-[10px]">{def.unit}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold mb-2">Maliyet Kırılımı</div>
+          <table className="w-full text-[12px]">
+            <tbody>
+              {result.breakdown.map(b => (
+                <tr key={b.key} className="border-b border-zinc-100">
+                  <td className="py-1.5 text-zinc-600">{b.label}</td>
+                  <td className="py-1.5 text-right num font-medium">${fmtMoney(b.value)}</td>
+                  <td className="py-1.5 text-right num text-zinc-400 text-[11px]">₺{fmtMoney(b.value*kur)}</td>
+                </tr>
+              ))}
+              <tr className="font-semibold">
+                <td className="py-2 pt-3">Ara Toplam</td>
+                <td className="py-2 pt-3 text-right num">${fmtMoney(result.totals.maliyet)}</td>
+                <td className="py-2 pt-3 text-right num">₺{fmtMoney(result.totals.maliyet*kur)}</td>
+              </tr>
+              {result.totals.toplam !== result.totals.maliyet && (
+                <tr className="font-bold text-[14px]">
+                  <td className="py-1">Toplam (Sabit İlaveli)</td>
+                  <td className="py-1 text-right num">${fmtMoney(result.totals.toplam)}</td>
+                  <td className="py-1 text-right num">₺{fmtMoney(result.totals.toplam*kur)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-4 gap-3 mb-4">
+        {result.capacity.bcfDailyProduction != null && (
+          <CapItem label="BCF" v={result.capacity.bcfDailyProduction} />
+        )}
+        {result.capacity.twistTheoretical > 0 && (
+          <CapItem label="Büküm" v={result.capacity.twistTheoretical} />
+        )}
+        {result.capacity.heatsetTheoretical > 0 && (
+          <CapItem label="Fikse" v={result.capacity.heatsetTheoretical} />
+        )}
+        {result.capacity.newProductionKg != null && (
+          <CapItem label="Yeni Üretim" v={result.capacity.newProductionKg} />
+        )}
+      </div>
+
+      {result.warnings.length > 0 && (
+        <div className="mt-5 p-3 rounded-xl bg-amber-50 border border-amber-200">
+          <div className="text-[10px] uppercase tracking-wider text-amber-700 font-semibold mb-1">Hesaplama Uyarıları</div>
+          {result.warnings.map((w,i)=>(<div key={i} className="text-[11px] text-amber-900">• {w}</div>))}
+        </div>
+      )}
+
+      <div className="mt-6 pt-4 border-t border-zinc-200 text-[10px] text-zinc-400">
+        Rapor Excel'deki "{recipe.label}" sayfasından türetilmiştir. Tüm hesaplamalar yerel olarak tarayıcıda yapılmıştır; veri sunucuya gönderilmez.
+      </div>
+    </div>
+  );
+}
+function CapItem({ label, v }) {
+  return (
+    <div className="bg-zinc-50 rounded-xl p-3">
+      <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">{label}</div>
+      <div className="text-[16px] font-bold num">{fmtKg(v)} <span className="text-[10px] text-zinc-500 font-normal">kg/gün</span></div>
+    </div>
+  );
+}
+
+// ==========================================================================
+// TL COST FIELDS — standalone components (NOT nested inside OperatingCostPanel)
+// Nesting them would cause React to remount on every parent render → focus lost.
+// ==========================================================================
+
+// Sadece baz TL girişi — zam kutucuğu yok (spinfinish, buhar gibi)
+function TLBaseField({ item, label, safeKur, onBase }) {
+  const effective = effTL(item);
+  return (
+    <div>
+      <div className="flex items-baseline justify-between mb-1">
+        <span className="text-[12px] font-medium text-zinc-700">{label}</span>
+        <span className="text-[10px] num text-zinc-400">{fmtNum(effective / safeKur, 1)} $/ton</span>
+      </div>
+      <input type="number" step="50" value={item.base}
+        onChange={e => onBase(parseFloat(e.target.value))}
+        className="input-field w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] num"/>
+      <div className="text-[10px] text-zinc-400 mt-0.5">TL/ton</div>
+    </div>
+  );
+}
+
+// Baz TL + % zam girişi
+function TLCostField({ item, label, safeKur, onBase, onZam }) {
+  const effective = effTL(item);
+  const hasZam = item.zam !== 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between mb-1">
+        <span className="text-[12px] font-medium text-zinc-700">{label}</span>
+        <span className={`text-[10px] num font-medium ${hasZam ? "text-orange-600" : "text-zinc-400"}`}>
+          {fmtNum(effective / safeKur, 1)} $/ton
+        </span>
+      </div>
+      <div className="flex items-start gap-2">
+        {/* Base TL */}
+        <div className="flex-1 min-w-0">
+          <input type="number" step="50" value={item.base}
+            onChange={e => onBase(parseFloat(e.target.value))}
+            className="input-field w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-[14px] num"/>
+          <div className="text-[10px] text-zinc-400 mt-0.5">TL/ton (baz)</div>
+        </div>
+        {/* % Zam */}
+        <div className="flex-shrink-0 flex flex-col items-center">
+          <input type="number" step="1" value={item.zam}
+            onChange={e => onZam(parseFloat(e.target.value))}
+            className={`input-field w-[3.4rem] text-center rounded-lg px-1.5 py-2 text-[13px] num font-medium border transition
+              ${hasZam
+                ? "bg-orange-50 border-orange-300 text-orange-700"
+                : "bg-zinc-50 border-zinc-200 text-zinc-500"}`}/>
+          <div className="text-[10px] text-zinc-400 mt-0.5">% zam</div>
+        </div>
+      </div>
+      {hasZam && (
+        <div className="text-[10px] num mt-1 text-orange-600">
+          {fmtNum(item.base, 0)} × {item.zam > 0 ? "+" : ""}{item.zam}% = <span className="font-semibold">{fmtNum(effective, 0)} TL/ton</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================================================
+// OPERATING COST TL PANEL
+// ==========================================================================
+function OperatingCostPanel({ opCostsTL, setOpCostsTL, kur }) {
+  const [open, setOpen] = useState(false);
+  const safeKur = kur > 0 ? kur : 1;
+
+  const eff = (key) => effTL(opCostsTL[key]);
+  const bcfTotal   = eff('bcfElektrik') + eff('bcfIscilik') + eff('bcfSpinfinish');
+  const bukumTotal = eff('bukumIscilik') + eff('bukumElektrik');
+  const fikseTotal = eff('fikseIscilik') + eff('fikseElektrik') + eff('fikseBuhar');
+
+  const bcfUSD   = bcfTotal / safeKur;
+  const bukumUSD = bukumTotal / safeKur;
+  const fikseUSD = fikseTotal / safeKur;
+
+  const upd = (key, field, raw) => {
+    const val = isNaN(raw) ? 0 : raw;
+    setOpCostsTL(prev => ({ ...prev, [key]: { ...prev[key], [field]: val } }));
+  };
+
+  const anyZam = Object.values(opCostsTL).some(v => v.zam !== 0);
+  const resetAllZam = () => setOpCostsTL(prev => {
+    const next = {};
+    Object.keys(prev).forEach(k => { next[k] = { ...prev[k], zam: 0 }; });
+    return next;
+  });
+
+  const SecHead = ({ label, totalTL, usd }) => (
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">{label}</div>
+      <div className="text-[12px] num flex items-center gap-1.5 flex-wrap">
+        <span className="text-zinc-500">{fmtNum(totalTL, 0)} TL/ton</span>
+        <span className="text-zinc-300">÷ {fmtMoney(kur)}</span>
+        <span className="text-zinc-300">=</span>
+        <span className="font-semibold text-indigo-600">${fmtMoney(usd)}/ton</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="bg-white rounded-3xl border border-zinc-200/80 shadow-sm overflow-hidden">
+      <button onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-5 sm:px-6 py-4 hover:bg-zinc-50/60 transition text-left">
+        <div className="min-w-0">
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">İşletme Maliyeti (TL Bazlı)</div>
+          <div className="mt-0.5 text-[13px] text-zinc-600 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span>BCF <span className="num font-semibold text-zinc-900">${fmtMoney(bcfUSD)}</span></span>
+            <span className="text-zinc-300 hidden sm:inline">·</span>
+            <span>Büküm <span className="num font-semibold text-zinc-900">${fmtMoney(bukumUSD)}</span></span>
+            <span className="text-zinc-300 hidden sm:inline">·</span>
+            <span>Fikse <span className="num font-semibold text-zinc-900">${fmtMoney(fikseUSD)}</span></span>
+            <span className="text-[11px] text-zinc-400">@ {fmtMoney(kur)} ₺/$</span>
+          </div>
+        </div>
+        <svg className={`flex-shrink-0 ml-3 w-4 h-4 text-zinc-400 transition-transform duration-200 ${open ? "rotate-90" : ""}`}
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+
+      {open && (
+        <div className="px-5 sm:px-6 pb-6 border-t border-zinc-100 space-y-6 pt-5">
+          {anyZam && (
+            <div className="flex items-center justify-between bg-orange-50 border border-orange-200 rounded-xl px-3 py-2">
+              <span className="text-[12px] text-orange-700 font-medium">Aktif zam uygulamaları var</span>
+              <button onClick={resetAllZam}
+                className="text-[11px] font-semibold text-orange-600 hover:text-orange-800 transition underline underline-offset-2">
+                Tümünü Sıfırla
+              </button>
+            </div>
+          )}
+
+          {/* BCF */}
+          <div>
+            <SecHead label="BCF İşletme Maliyeti" totalTL={bcfTotal} usd={bcfUSD} />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <TLCostField item={opCostsTL.bcfElektrik} label="Neumag Elektrik" safeKur={safeKur}
+                onBase={v => upd('bcfElektrik','base',v)} onZam={v => upd('bcfElektrik','zam',v)} />
+              <TLCostField item={opCostsTL.bcfIscilik} label="İşçilik" safeKur={safeKur}
+                onBase={v => upd('bcfIscilik','base',v)} onZam={v => upd('bcfIscilik','zam',v)} />
+              <TLBaseField item={opCostsTL.bcfSpinfinish} label="Spinfinish" safeKur={safeKur}
+                onBase={v => upd('bcfSpinfinish','base',v)} />
+            </div>
+          </div>
+
+          {/* Büküm */}
+          <div>
+            <SecHead label="Büküm İşletme Maliyeti" totalTL={bukumTotal} usd={bukumUSD} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <TLCostField item={opCostsTL.bukumIscilik} label="İşçilik" safeKur={safeKur}
+                onBase={v => upd('bukumIscilik','base',v)} onZam={v => upd('bukumIscilik','zam',v)} />
+              <TLCostField item={opCostsTL.bukumElektrik} label="Elektrik" safeKur={safeKur}
+                onBase={v => upd('bukumElektrik','base',v)} onZam={v => upd('bukumElektrik','zam',v)} />
+            </div>
+          </div>
+
+          {/* Fikse */}
+          <div>
+            <SecHead label="Fikse İşletme Maliyeti" totalTL={fikseTotal} usd={fikseUSD} />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <TLCostField item={opCostsTL.fikseIscilik} label="İşçilik" safeKur={safeKur}
+                onBase={v => upd('fikseIscilik','base',v)} onZam={v => upd('fikseIscilik','zam',v)} />
+              <TLCostField item={opCostsTL.fikseElektrik} label="Elektrik" safeKur={safeKur}
+                onBase={v => upd('fikseElektrik','base',v)} onZam={v => upd('fikseElektrik','zam',v)} />
+              <TLBaseField item={opCostsTL.fikseBuhar} label="Buhar" safeKur={safeKur}
+                onBase={v => upd('fikseBuhar','base',v)} />
+            </div>
+          </div>
+
+          {/* Toplam */}
+          <div className="pt-3 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] text-zinc-500">Toplam İşletme (BCF + Büküm + Fikse)</span>
+            <div className="num text-[13px] flex items-center gap-2">
+              <span className="text-zinc-500">{fmtNum(bcfTotal+bukumTotal+fikseTotal,0)} TL/ton</span>
+              <span className="text-zinc-300">=</span>
+              <span className="font-semibold text-zinc-900">${fmtMoney(bcfUSD+bukumUSD+fikseUSD)}/ton</span>
+            </div>
+          </div>
+
+          <div className="text-[11px] text-zinc-400 bg-zinc-50 border border-zinc-100 rounded-xl px-3 py-2 leading-relaxed">
+            💡 <span className="font-medium text-zinc-600">Baz TL</span> — gerçek maliyet. <span className="font-medium text-zinc-600">% Zam</span> — oranı girin, efektif TL otomatik hesaplanır. Kur değişince $/ton anlık güncellenir.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================================================
+// MAIN APP
+// ==========================================================================
+function App() {
+  const [selectedId, setSelectedId] = useState(RECIPES[0].id);
+  const [inputs, setInputs] = useState({});
+  const [kur, setKur] = useState(45);
+  const [advanced, setAdvanced] = useState(false);
+  const [opCostsTL, setOpCostsTL] = useState(DEFAULT_OP_TL);
+  const reportRef = useRef(null);
+
+  const recipe = useMemo(() => RECIPES.find(r => r.id === selectedId), [selectedId]);
+
+  // Reset inputs when recipe changes
+  useEffect(() => { setInputs({}); }, [selectedId]);
+
+  // Compute $/ton operating costs from TL sub-components ÷ current kur.
+  // These override recipe defaults for refOperatingCost / refTwistCostPerTon / refHeatsetCostPerTon
+  // unless the user has manually typed overrides in the "Gelişmiş" section (inputs take final priority).
+  const opOverrides = useMemo(() => {
+    const k = kur > 0 ? kur : 1;
+    const e = (key) => effTL(opCostsTL[key]);
+    return {
+      refOperatingCost:    (e('bcfElektrik') + e('bcfIscilik') + e('bcfSpinfinish')) / k,
+      refTwistCostPerTon:  (e('bukumIscilik') + e('bukumElektrik')) / k,
+      refHeatsetCostPerTon:(e('fikseIscilik') + e('fikseElektrik') + e('fikseBuhar')) / k,
+    };
+  }, [opCostsTL, kur]);
+
+  const result = useMemo(() => calculate(recipe, inputs, opOverrides), [recipe, inputs, opOverrides]);
+
+  const handleInputChange = (name, value) => {
+    setInputs(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handlePdf = async () => {
+    const el = reportRef.current;
+    if (!el) return;
+    const { jsPDF } = window.jspdf;
+    try {
+      const canvas = await html2canvas(el, { scale: 2, backgroundColor:"#ffffff", logging:false, useCORS:true });
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF({ orientation:"portrait", unit:"mm", format:"a4" });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const imgW = pageW - 16; // 8mm margin
+      const imgH = (canvas.height * imgW) / canvas.width;
+      let position = 8;
+      let heightLeft = imgH;
+      pdf.addImage(imgData, "PNG", 8, position, imgW, imgH);
+      heightLeft -= (pageH - 16);
+      while (heightLeft > 0) {
+        pdf.addPage();
+        position = -(imgH - heightLeft) + 8;
+        pdf.addImage(imgData, "PNG", 8, position, imgW, imgH);
+        heightLeft -= (pageH - 16);
+      }
+      const safeName = recipe.label.replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase();
+      const date = new Date().toISOString().slice(0,10);
+      pdf.save(`iplik-maliyet-${safeName}-${date}.pdf`);
+    } catch(err) {
+      alert("PDF oluşturulurken hata: " + err.message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen">
+      <Header kur={kur} setKur={setKur} onPdf={handlePdf} />
+      <main className="max-w-7xl mx-auto px-6 lg:px-10 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 space-y-6">
+            <ProductSelector recipes={RECIPES} selectedId={selectedId} onChange={setSelectedId} />
+            <ResultPanel result={result} kur={kur} />
+          </div>
+          <div className="lg:col-span-8 space-y-6">
+            <OperatingCostPanel opCostsTL={opCostsTL} setOpCostsTL={setOpCostsTL} kur={kur} />
+            <DynamicInputForm
+              recipe={recipe} inputs={inputs} onChange={handleInputChange}
+              advanced={advanced} setAdvanced={setAdvanced}
+            />
+            <CapacityPanel result={result} />
+            <CostBreakdown result={result} kur={kur} />
+          </div>
+        </div>
+        <div className="mt-8">
+          <ReportPreview recipe={recipe} inputs={inputs} result={result} kur={kur} refEl={reportRef} />
+        </div>
+        <footer className="mt-10 text-center text-[11px] text-zinc-400">
+          Grand Carpet — Excel reçetelerinden üretilmiş tek-sayfalık maliyet hesaplayıcı. Tarayıcıda çalışır, hiçbir veri sunucuya gönderilmez.
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
