@@ -55,6 +55,7 @@ const DEFAULT_OP_TL = {
   fikseIscilik:  { base: 3825, zam: 0 },  //  85 $/ton × 45 kur  (İşçilik)
   fikseElektrik: { base:  675, zam: 0 },  //  15 $/ton × 45 kur  (Elektrik)
   fikseBuhar:    { base: 3150, zam: 0 },  //  70 $/ton × 45 kur  (Buhar — zam yok)
+  ambalaj:       { base: 3600, zam: 0 },  //  80 $/ton × 45 kur  (Ambalaj — TL bazlı)
 };
 const effTL = (item) => item.base * (1 + (item.zam || 0) / 100);
 
@@ -830,13 +831,15 @@ function OperatingCostPanel({ opCostsTL, setOpCostsTL, kur }) {
   const safeKur = kur > 0 ? kur : 1;
 
   const eff = (key) => effTL(opCostsTL[key]);
-  const bcfTotal   = eff('bcfElektrik') + eff('bcfIscilik') + eff('bcfSpinfinish');
-  const bukumTotal = eff('bukumIscilik') + eff('bukumElektrik');
-  const fikseTotal = eff('fikseIscilik') + eff('fikseElektrik') + eff('fikseBuhar');
+  const bcfTotal    = eff('bcfElektrik') + eff('bcfIscilik') + eff('bcfSpinfinish');
+  const bukumTotal  = eff('bukumIscilik') + eff('bukumElektrik');
+  const fikseTotal  = eff('fikseIscilik') + eff('fikseElektrik') + eff('fikseBuhar');
+  const ambalajTotal = eff('ambalaj');
 
-  const bcfUSD   = bcfTotal / safeKur;
-  const bukumUSD = bukumTotal / safeKur;
-  const fikseUSD = fikseTotal / safeKur;
+  const bcfUSD    = bcfTotal / safeKur;
+  const bukumUSD  = bukumTotal / safeKur;
+  const fikseUSD  = fikseTotal / safeKur;
+  const ambalajUSD = ambalajTotal / safeKur;
 
   const upd = (key, field, raw) => {
     const val = isNaN(raw) ? 0 : raw;
@@ -874,6 +877,8 @@ function OperatingCostPanel({ opCostsTL, setOpCostsTL, kur }) {
             <span>Büküm <span className="num font-semibold text-zinc-900">${fmtMoney(bukumUSD)}</span></span>
             <span className="text-zinc-300 hidden sm:inline">·</span>
             <span>Fikse <span className="num font-semibold text-zinc-900">${fmtMoney(fikseUSD)}</span></span>
+            <span className="text-zinc-300 hidden sm:inline">·</span>
+            <span>Ambalaj <span className="num font-semibold text-zinc-900">${fmtMoney(ambalajUSD)}</span></span>
             <span className="text-[11px] text-zinc-400">@ {fmtMoney(kur)} ₺/$</span>
           </div>
         </div>
@@ -932,13 +937,25 @@ function OperatingCostPanel({ opCostsTL, setOpCostsTL, kur }) {
             </div>
           </div>
 
+          {/* Ambalaj */}
+          <div>
+            <SecHead label="Ambalaj" totalTL={ambalajTotal} usd={ambalajUSD} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <TLCostField item={opCostsTL.ambalaj} label="Ambalaj (Karton / Naylon)" safeKur={safeKur}
+                onBase={v => upd('ambalaj','base',v)} onZam={v => upd('ambalaj','zam',v)} />
+              <div className="flex items-center bg-zinc-50 border border-zinc-100 rounded-xl px-4 py-3 text-[12px] text-zinc-500 leading-relaxed">
+                Ambalaj maliyeti TL bazlı hesaplanır. Kur değişince tüm reçetelerdeki ambalaj $/ton otomatik güncellenir. Fason büküm gibi ambalajsız reçeteler için reçete bazında "Gelişmiş" sekmesinden 0 girebilirsiniz.
+              </div>
+            </div>
+          </div>
+
           {/* Toplam */}
           <div className="pt-3 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] text-zinc-500">Toplam İşletme (BCF + Büküm + Fikse)</span>
+            <span className="text-[12px] text-zinc-500">Toplam (BCF + Büküm + Fikse + Ambalaj)</span>
             <div className="num text-[13px] flex items-center gap-2">
-              <span className="text-zinc-500">{fmtNum(bcfTotal+bukumTotal+fikseTotal,0)} TL/ton</span>
+              <span className="text-zinc-500">{fmtNum(bcfTotal+bukumTotal+fikseTotal+ambalajTotal,0)} TL/ton</span>
               <span className="text-zinc-300">=</span>
-              <span className="font-semibold text-zinc-900">${fmtMoney(bcfUSD+bukumUSD+fikseUSD)}/ton</span>
+              <span className="font-semibold text-zinc-900">${fmtMoney(bcfUSD+bukumUSD+fikseUSD+ambalajUSD)}/ton</span>
             </div>
           </div>
 
@@ -977,6 +994,7 @@ function App() {
       refOperatingCost:    (e('bcfElektrik') + e('bcfIscilik') + e('bcfSpinfinish')) / k,
       refTwistCostPerTon:  (e('bukumIscilik') + e('bukumElektrik')) / k,
       refHeatsetCostPerTon:(e('fikseIscilik') + e('fikseElektrik') + e('fikseBuhar')) / k,
+      ambalaj:              e('ambalaj') / k,
     };
   }, [opCostsTL, kur]);
 
